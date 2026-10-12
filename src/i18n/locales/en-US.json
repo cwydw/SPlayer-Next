@@ -7,9 +7,10 @@
     "installNow": "Restart & Install",
     "goDownload": "Go to Download",
     "goStore": "Update in Store",
-    "upToDate": "You're on the latest version",
+    "upToDate": "No newer version is available on this channel",
     "readyToast": "Update ready — restart to install",
-    "failed": "Update failed, please try again later"
+    "failed": "Update failed, please try again later",
+    "installing": "Starting installer"
   },
   "onboarding": {
     "next": "Next",
@@ -464,6 +465,7 @@
   "player": {
     "prev": "Previous",
     "next": "Next",
+    "transitioning": "Transition",
     "heartMode": {
       "needLogin": "Sign in to use Heart Mode",
       "noSeed": "No seed track available for Heart Mode",
@@ -545,6 +547,7 @@
       "play": "Play",
       "playNext": "Play Next",
       "showInExplorer": "Open Location",
+      "copyFile": "Copy Song File",
       "copyPath": "Copy File Path",
       "editTags": "Edit Metadata",
       "download": "Download Song",
@@ -754,6 +757,7 @@
       "update": "Update",
       "language": "Language",
       "playControl": "Playback Control",
+      "playbackTransition": "Playback Transition",
       "audioSource": "Audio Source",
       "scrobble": "Scrobble",
       "lyricContent": "Lyric Content",
@@ -877,6 +881,19 @@
     "loudnessNormalization": {
       "label": "Loudness Normalization",
       "description": "Automatically balance volume levels between tracks"
+    },
+    "transitionMode": {
+      "label": "Transition mode",
+      "description": "Adjust how songs sound when they change",
+      "none": "No transition",
+      "crossfade": "Crossfade"
+    },
+    "transitionPreference": {
+      "label": "Handoff preference",
+      "description": "Adjust when the transition starts and how long songs overlap; Eager starts earlier and lasts longer",
+      "conservative": "Conservative",
+      "standard": "Standard",
+      "eager": "Eager"
     },
     "songLevel": {
       "label": "Online Audio Quality",
@@ -1081,7 +1098,8 @@
         "closePlayer": "Close player view",
         "togglePlaylist": "Show / hide playlist",
         "openSearch": "Open search",
-        "searchInPage": "Search in page"
+        "searchInPage": "Search in page",
+        "openSettings": "Open settings"
       }
     },
     "engine": {
@@ -1213,6 +1231,14 @@
       "label": "Lyric Scale",
       "description": "Scale down inactive lines slightly to highlight current line"
     },
+    "lyricAlignment": {
+      "label": "Lyric Alignment",
+      "description": "Automatically place singers on opposite sides, or align all lines left, center, or right",
+      "auto": "Auto",
+      "left": "Left",
+      "center": "Center",
+      "right": "Right"
+    },
     "bgAlwaysBelow": {
       "label": "Background Lyrics Always Below",
       "description": "Always place background vocal lines below the main lyric line"
@@ -1270,7 +1296,7 @@
     },
     "inactiveAlpha": {
       "label": "Inactive Opacity",
-      "description": "Base opacity for non-active lines"
+      "description": "Base opacity for non-active lines, also applied to translations and romanizations"
     },
     "desktopLyricEnabled": {
       "label": "Enable Desktop Lyric",
@@ -1736,15 +1762,11 @@
     },
     "updateChannel": {
       "label": "Update Channel",
-      "description": "Choose between Stable, Beta preview, Alpha internal, or Nightly updates",
+      "description": "Choose which releases to receive. Switching channels never automatically downgrades the app.",
       "stable": "Stable",
       "beta": "Beta Preview",
       "alpha": "Alpha Experimental",
       "nightly": "Nightly Build"
-    },
-    "checkUpdate": {
-      "label": "Check for Updates",
-      "description": "Check for a new version now"
     },
     "showPerformanceMonitor": {
       "label": "Performance Monitor",

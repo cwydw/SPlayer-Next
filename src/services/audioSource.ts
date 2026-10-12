@@ -20,6 +20,10 @@ const PLATFORM_TO_PLUGIN_SOURCE: Record<Platform, string> = {
 
 /** 解析选项 */
 export interface ResolveTrackSourceOptions {
+  /** 已下载文件加载失败时跳过，继续解析缓存或在线音源 */
+  skipDownloaded?: boolean;
+  /** 将解析失败原因交给播放流程，供提示和跳曲决策使用 */
+  onError?: (error: string) => void;
   /** 要跳过的插件 ID 列表 */
   skipPluginIds?: readonly string[];
   /** 是否跳过官方在线接口，直接进入插件兜底 */
@@ -184,7 +188,7 @@ const resolveOnlineUrl = async (
       }
     } catch (err) {
       console.warn("[audio-source] official URL resolve failed:", err);
-      officialErrorCode = ErrorCode.URL_RESOLVE_FAILED;
+      officialErrorCode = ErrorCode.NETWORK_ERROR;
     }
   }
   if (track.source === "qqmusic" && !effectiveSkipOfficial) {
@@ -196,7 +200,7 @@ const resolveOnlineUrl = async (
       officialErrorCode = resolved.errorCode;
     } catch (err) {
       console.warn("[audio-source] official QQMusic URL resolve failed:", err);
-      officialErrorCode = ErrorCode.URL_RESOLVE_FAILED;
+      officialErrorCode = ErrorCode.NETWORK_ERROR;
     }
   }
   if (track.source === "kugou" && !effectiveSkipOfficial) {
@@ -208,7 +212,7 @@ const resolveOnlineUrl = async (
       officialErrorCode = resolved.errorCode;
     } catch (err) {
       console.warn("[audio-source] official Kugou URL resolve failed:", err);
-      officialErrorCode = ErrorCode.URL_RESOLVE_FAILED;
+      officialErrorCode = ErrorCode.NETWORK_ERROR;
     }
   }
   const pluginResolved = await resolveByPlugin(track, songLevel, options.skipPluginIds ?? []);
@@ -229,7 +233,7 @@ const resolveOnlineUrl = async (
 export interface ResolvedTrackSource {
   source: string;
   fromCache: boolean;
-  provider: "local" | "cache" | "streaming" | "official" | "plugin" | "trial";
+  provider: "local" | "download" | "cache" | "streaming" | "official" | "plugin" | "trial";
   pluginId?: string;
   /**
    * 下载音源并返回可供原生预载使用的缓存路径
@@ -243,10 +247,11 @@ export interface ResolvedTrackSource {
 /**
  * 记录解析错误，支持静默模式抑制
  * @param err - 错误信息或错误码
- * @param silent - 是否开启静默模式
+ * @param options - 提示方式和错误接收回调
  */
-const reportLoadError = (err: ErrorCode | string, silent?: boolean): void => {
-  if (!silent) handleError(err);
+const reportLoadError = (err: ErrorCode | string, options: ResolveTrackSourceOptions): void => {
+  options.onError?.(err);
+  if (!options.silent) handleError(err);
 };
 
 /**
@@ -262,10 +267,25 @@ export const resolveTrackSource = async (
   // 本地文件
   if (track.source === "local") {
     const localPath = track.cueAudioPath ?? track.path;
+    if (!localPath) reportLoadError(ErrorCode.FILE_NOT_FOUND, options);
     return localPath ? { source: localPath, fromCache: false, provider: "local" } : null;
   }
   const settings = useSettingsStore();
   const songLevel = settings.player.songLevel;
+  if (!options.skipDownloaded) {
+    try {
+      const downloaded = await window.api.download.lookup({
+        source: track.source,
+        id: track.id,
+        ...(track.source === "streaming"
+          ? { serverId: track.serverId, originalId: track.originalId }
+          : {}),
+      });
+      if (downloaded) return { source: downloaded, fromCache: false, provider: "download" };
+    } catch (err) {
+      console.warn("[audio-source] download lookup failed:", err);
+    }
+  }
   const cacheKey = cacheKeyForTrack(track, songLevel);
   const cacheEnabled = settings.system.cache?.songCache?.enabled === true && cacheKey !== null;
   if (cacheEnabled) {
@@ -304,7 +324,7 @@ export const resolveTrackSource = async (
       }
       return result;
     } catch (err) {
-      reportLoadError(err instanceof Error ? err.message : String(err), options.silent);
+      reportLoadError(err instanceof Error ? err.message : String(err), options);
       return null;
     }
   }
@@ -313,7 +333,7 @@ export const resolveTrackSource = async (
     try {
       const resolved = await resolveOnlineUrl(track, songLevel, options);
       if (!resolved.ok) {
-        reportLoadError(resolved.errorCode, options.silent);
+        reportLoadError(resolved.errorCode, options);
         return null;
       }
       const url = resolved.url;
@@ -331,7 +351,7 @@ export const resolveTrackSource = async (
       }
       return result;
     } catch (err) {
-      reportLoadError(err instanceof Error ? err.message : String(err), options.silent);
+      reportLoadError(err instanceof Error ? err.message : String(err), options);
       return null;
     }
   }

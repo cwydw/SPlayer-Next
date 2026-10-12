@@ -10,7 +10,7 @@ import type {
   PluginMatchCoverArgs,
 } from "@shared/types/plugin";
 import type { HotkeyActionId, HotkeyBinding, HotkeyConflict } from "@shared/types/hotkey";
-import type { LoadOptions, TrackSource } from "@shared/types/player";
+import type { LoadOptions, Track, TrackSource, TransitionPreference } from "@shared/types/player";
 import type { StreamingServerInput } from "@shared/types/streaming";
 import type { RecognitionConfig, RecognitionEvent } from "@shared/types/recognition";
 import type { PlayEventInput, FavoriteEventInput } from "@shared/types/stats";
@@ -26,6 +26,7 @@ import type {
   PlaylistUpdateInput,
 } from "@shared/types/playlist";
 import type { CjkTransformMode } from "@shared/types/opencc";
+import type { DownloadTrackIdentity } from "@shared/types/download";
 
 /** 订阅主进程推送的事件 */
 const subscribe = <T>(channel: string, callback: (data: T) => void): (() => void) => {
@@ -68,15 +69,38 @@ const api = {
      * @param id - 预载任务标识
      * @param source - 本地音频文件或缓存文件路径
      * @param startMs - 预载起点，单位为毫秒
+     * @param preference - 交接偏好，省略时只预载音频
      * @returns 音频就绪时返回 true，取消或失效时返回 false
      */
-    prepareNext: (id: string, source: string, startMs?: number): Promise<boolean> =>
-      ipcRenderer.invoke("player:prepareNext", id, source, startMs),
+    prepareNext: (
+      id: string,
+      source: string,
+      startMs?: number,
+      preference?: TransitionPreference,
+    ): Promise<boolean> =>
+      ipcRenderer.invoke("player:prepareNext", id, source, startMs, preference),
     /**
      * 请求主进程取消预载并释放对应的缓存租约
      * @param id - 要取消的预载任务标识
      */
     cancelPrepared: (id: string): Promise<void> => ipcRenderer.invoke("player:cancelPrepared", id),
+    /**
+     * 在现有输出流中消费备用槽位并等待交接完成
+     * @param id - 预载槽位标识
+     * @param source - 下一曲缓存音源路径
+     * @param remainingMs - 当前曲目剩余的墙钟时间
+     * @param preference - 曲尾交接时机与淡化时长偏好
+     * @param options - 下一曲的权威元数据和播放上下文
+     * @returns 交接成功时返回下一曲信息
+     */
+    transitionPrepared: (
+      id: string,
+      source: string,
+      remainingMs: number,
+      preference: TransitionPreference,
+      options: LoadOptions,
+    ) =>
+      ipcRenderer.invoke("player:transitionPrepared", id, source, remainingMs, preference, options),
     // 加载音频（本地路径或网络地址）
     load: (source: string, options?: LoadOptions) =>
       ipcRenderer.invoke("player:load", source, options ?? {}),
@@ -161,6 +185,9 @@ const api = {
     toggleDevTools: () => ipcRenderer.invoke("system:toggleDevTools"),
     // 在文件管理器中显示文件
     showInExplorer: (filePath: string) => ipcRenderer.invoke("system:showInExplorer", filePath),
+    // 将本地或已下载歌曲复制到系统文件剪贴板
+    copyTrackFile: (track: Track): Promise<boolean> =>
+      ipcRenderer.invoke("system:copyTrackFile", track),
     // 打开日志目录
     openLogsDir: () => ipcRenderer.invoke("system:openLogsDir"),
     // 同步语言到主进程
@@ -267,6 +294,9 @@ const api = {
     clear: () => ipcRenderer.invoke("playlist:clear"),
   },
   window: {
+    ready: (): Promise<void> => ipcRenderer.invoke("window:ready"),
+    startupComplete: (): Promise<void> => ipcRenderer.invoke("window:startupComplete"),
+    startupFailed: (error: string): void => ipcRenderer.send("window:startupFailed", error),
     // 切换桌面歌词窗口
     toggleDesktopLyric: () => ipcRenderer.invoke("window:toggleDesktopLyric"),
     // 关闭桌面歌词窗口
@@ -473,6 +503,8 @@ const api = {
     clearFinished: () => ipcRenderer.invoke("download:clearFinished"),
     // 拉取全部任务
     list: () => ipcRenderer.invoke("download:list"),
+    lookup: (track: DownloadTrackIdentity): Promise<string | null> =>
+      ipcRenderer.invoke("download:lookup", track),
     // 选择下载目录
     pickDir: () => ipcRenderer.invoke("download:pickDir"),
     // 当前下载目录
@@ -720,6 +752,7 @@ const api = {
     setActive: (id: string | null) => ipcRenderer.invoke("aiModel:setActive", id),
   },
   update: {
+    getState: () => ipcRenderer.invoke("update:getState"),
     // 检查更新
     check: (manual: boolean) => ipcRenderer.invoke("update:check", manual),
     // 下载更新（Win/Linux）

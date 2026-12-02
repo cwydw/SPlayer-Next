@@ -203,9 +203,14 @@ const resolveOnlineUrl = async (
   options: ResolveTrackSourceOptions = {},
 ): Promise<OnlineResolveResult> => {
   const settings = useSettingsStore();
+  // ---- 新增：高音质请求跳过官方接口 ----
+  const lowQualityLevels: ReadonlySet<string> = new Set(["lq", "sq", "hq"]);
+  const effectiveSkipOfficial =
+    options.skipOfficialOnline || !lowQualityLevels.has(songLevel);
+  // ---- 新增结束 ----
   let trial: { url: string; refreshAt?: number } | null = null;
   let officialErrorCode: ErrorCode | null = null;
-  if (track.source === "netease" && !options.skipOfficialOnline) {
+  if (track.source === "netease" && !effectiveSkipOfficial) {
     const user = useUserStore();
     try {
       const resolved = await resolveNeteaseUrl(track, songLevel, {
@@ -230,7 +235,7 @@ const resolveOnlineUrl = async (
       officialErrorCode = ErrorCode.NETWORK_ERROR;
     }
   }
-  if (track.source === "qqmusic" && !options.skipOfficialOnline) {
+  if (track.source === "qqmusic" && !effectiveSkipOfficial) {
     try {
       const resolved = await resolveQQMusicUrl(track, songLevel);
       if (resolved.available) {
@@ -242,7 +247,7 @@ const resolveOnlineUrl = async (
       officialErrorCode = ErrorCode.NETWORK_ERROR;
     }
   }
-  if (track.source === "kugou" && !options.skipOfficialOnline) {
+  if (track.source === "kugou" && !effectiveSkipOfficial) {
     try {
       const resolved = await resolveKugouUrl(track, songLevel);
       if (resolved.available) {

@@ -1,0 +1,68 @@
+name: Build Windows x64 Portable
+
+on:
+  workflow_dispatch:
+
+concurrency:
+  group: win-portable-build-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  NODE_VERSION: 24.x
+
+jobs:
+  build:
+    name: Build Windows x64 Portable
+    runs-on: windows-latest
+    steps:
+      - name: Check out git repository
+        uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v6
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v6
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: pnpm
+
+      - name: Setup Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Rust Cache
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: ". -> target"
+
+      - name: Clean workspace
+        shell: bash
+        run: rm -rf dist out
+
+      - name: 移除 .npmrc
+        shell: bash
+        run: rm -f .npmrc
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Generate Dev Version
+        shell: bash
+        run: node scripts/gen-version.cjs dev
+
+      - name: Build Windows x64 Portable
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          UPDATE_CHANNEL: nightly
+          CSC_IDENTITY_AUTO_DISCOVERY: false
+        run: pnpm build:win zip --x64 --publish never
+
+      - name: Upload Artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: SPlayer-Next-windows-x64-portable
+          path: dist/*-portable.zip
+          if-no-files-found: error
